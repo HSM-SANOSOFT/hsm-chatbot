@@ -128,7 +128,8 @@ export function infrastructureProviders(env: Env): Provider[] {
         env.CHATWOOT_BASE_URL && env.CHATWOOT_API_TOKEN
           ? new ChatwootChannel({
               baseUrl: env.CHATWOOT_BASE_URL,
-              apiToken: env.CHATWOOT_API_TOKEN,
+               apiToken: env.CHATWOOT_API_TOKEN,
+              teamIds: env.CHATWOOT_TEAM_IDS,
             })
           : new LogChannel(),
     },
