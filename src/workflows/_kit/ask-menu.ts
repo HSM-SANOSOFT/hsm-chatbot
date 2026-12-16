@@ -22,7 +22,7 @@ export function askMenu(
   items: MainMenuItem[],
   page: number,
   selectedId?: string,
-): { menu: Menu; page: number; choice: string | 'asesor' | 'salir' | null } {
+): { menu: Menu; page: number; choice: string | null } {
   const boundaries = pages(items.length);
   const current = Number.isInteger(page)
     ? Math.max(0, Math.min(page, boundaries.length - 1))

@@ -7,7 +7,7 @@ export async function classify(
     labels: readonly string[],
   ) => Promise<{ label: string; confidence: number }>,
   threshold: number,
-): Promise<string | 'unknown'> {
+): Promise<string> {
   try {
     const result = await infer(input, labels);
     if (

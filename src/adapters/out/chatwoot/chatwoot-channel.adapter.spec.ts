@@ -10,7 +10,7 @@ describe('ChatwootChannel.handoff', () => {
   it('assigns the configured team before opening the conversation', async () => {
     const requests: Array<{ path: string; body: unknown }> = [];
     const fetchImpl = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) => {
-      requests.push({ path: new URL(String(url)).pathname, body: JSON.parse(String(init?.body)) });
+      requests.push({ path: new URL(url instanceof URL ? url.href : typeof url === 'string' ? url : url.url).pathname, body: JSON.parse(init?.body as string) });
       return { ok: true } as Response;
     }) as typeof fetch;
     await new ChatwootChannel(config, fetchImpl).handoff('chatwoot:2:9', 'general');
