@@ -19,9 +19,8 @@ describe('workflow router', () => {
     const definition = { ...santiGreeter, options: { ...santiGreeter.options, COTIZACIONES: { workflow: 'sample' } } };
     const bot = new LangGraphEngine(buildSantiGraph(dependencies, new MemorySaver(), registry, definition));
     await bot.turn('one', 'hola');
-    await bot.turn('one', 'item:COTIZACIONES');
-    expect((await bot.turn('one', 'primero')).replies).toEqual([{ kind: 'text', text: 'question' }]);
-    expect((await bot.turn('one', 'segundo')).replies).toEqual([{ kind: 'text', text: 'answer: segundo' }]);
+    expect((await bot.turn('one', 'item:COTIZACIONES')).replies).toEqual([{ kind: 'text', text: 'question' }]);
+    expect((await bot.turn('one', 'primero')).replies).toEqual([{ kind: 'text', text: 'answer: primero' }]);
     expect((await bot.turn('one', 'hola')).replies.map((r) => r.kind)).toEqual(['text', 'menu']);
     expect((await bot.turn('another', 'hola')).replies.map((r) => r.kind)).toEqual(['text', 'menu']);
   });
@@ -35,16 +34,30 @@ describe('workflow router', () => {
     expect(result.handoff).toBeNull();
   });
 
-  it('routes a greeter choice to a registered workflow and resumes that workflow', async () => {
+  it('asks the registered workflow question on menu selection and consumes only the next message as its answer', async () => {
     const registry = new WorkflowRegistry();
     registry.register('sample', sampleGraph());
     const definition = { ...santiGreeter, options: { ...santiGreeter.options, COTIZACIONES: { workflow: 'sample' } } };
     const bot = new LangGraphEngine(buildSantiGraph(dependencies, new MemorySaver(), registry, definition));
     await bot.turn('one', 'hola');
-    expect((await bot.turn('one', 'item:COTIZACIONES')).handoff).toBeNull();
-    expect((await bot.turn('one', 'continued')).replies).toEqual([{ kind: 'text', text: 'question' }]);
+    const selected = await bot.turn('one', 'item:COTIZACIONES');
+    expect(selected.handoff).toBeNull();
+    expect(selected.replies).toEqual([{ kind: 'text', text: 'question' }]);
     expect((await bot.turn('one', 'answered')).replies).toEqual([{ kind: 'text', text: 'answer: answered' }]);
     expect((await bot.turn('one', 'hola')).replies.map((r) => r.kind)).toEqual(['text', 'menu']);
+  });
+
+  it('asks the registered workflow question on confident first-message classification, without a menu', async () => {
+    const registry = new WorkflowRegistry();
+    registry.register('sample', sampleGraph());
+    const definition = { ...santiGreeter, options: { ...santiGreeter.options, COTIZACIONES: { workflow: 'sample' } } };
+    const bot = new LangGraphEngine(buildSantiGraph({ ...dependencies, classify: async () => ({ label: 'COTIZACIONES', confidence: 1 }) }, new MemorySaver(), registry, definition));
+    const first = await bot.turn('one', 'cotización');
+    expect(first.replies).toEqual([
+      { kind: 'text', text: definition.greeting },
+      { kind: 'text', text: 'question' },
+    ]);
+    expect((await bot.turn('one', 'answer')).replies).toEqual([{ kind: 'text', text: 'answer: answer' }]);
   });
 
   it('uses an alternate definition id for first turn, routing, and return from a workflow', async () => {
@@ -53,8 +66,7 @@ describe('workflow router', () => {
     const definition = { ...santiGreeter, id: 'bienvenida', options: { ...santiGreeter.options, COTIZACIONES: { workflow: 'sample' } } };
     const bot = new LangGraphEngine(buildSantiGraph(dependencies, new MemorySaver(), registry, definition));
     expect((await bot.turn('one', 'hola')).replies.map((r) => r.kind)).toEqual(['text', 'menu']);
-    await bot.turn('one', 'item:COTIZACIONES');
-    expect((await bot.turn('one', 'continued')).replies).toEqual([{ kind: 'text', text: 'question' }]);
+    expect((await bot.turn('one', 'item:COTIZACIONES')).replies).toEqual([{ kind: 'text', text: 'question' }]);
     expect((await bot.turn('one', 'answered')).replies).toEqual([{ kind: 'text', text: 'answer: answered' }]);
     expect((await bot.turn('one', 'hola')).replies.map((r) => r.kind)).toEqual(['text', 'menu']);
     expect((await bot.graph.getState({ configurable: { thread_id: 'one' } })).values.activeWorkflowId).toBe('bienvenida');

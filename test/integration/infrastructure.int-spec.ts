@@ -141,14 +141,15 @@ describe('LangGraph engine on the Postgres checkpointer', () => {
 
     const before = new LangGraphEngine(buildSantiGraph(deps, saverA, registry, definition));
     expect((await before.turn(c, 'hola')).replies.at(-1)?.kind).toBe('menu');
-    expect((await before.turn(c, 'item:COTIZACIONES')).handoff).toBeNull();
-    expect((await before.turn(c, 'primero')).replies).toEqual([{ kind: 'text', text: 'question' }]);
+    const selected = await before.turn(c, 'item:COTIZACIONES');
+    expect(selected.handoff).toBeNull();
+    expect(selected.replies).toEqual([{ kind: 'text', text: 'question' }]);
 
     // "Restart": a fresh graph and checkpointer, only the database is shared.
     const saverB = new PostgresSaver(pool, undefined, { schema: 'langgraph' });
     const after = new LangGraphEngine(buildSantiGraph(deps, saverB, registry, definition));
-    const t2 = await after.turn(c, 'segundo');
-    expect(t2.replies).toEqual([{ kind: 'text', text: 'answer: segundo' }]);
+    const t2 = await after.turn(c, 'respuesta');
+    expect(t2.replies).toEqual([{ kind: 'text', text: 'answer: respuesta' }]);
     expect(t2.handoff).toBeNull();
     expect((await after.turn(c, 'hola')).replies.map((r) => r.kind)).toEqual(['text', 'menu']);
   });
