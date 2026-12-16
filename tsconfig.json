@@ -1,37 +1,23 @@
 {
   "compilerOptions": {
-    "declaration": true,
-    "target": "es2024",
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "outDir": "./dist",
-    "rootDir": "./",
-    "paths": {
-      "@hsm-chatbot-lib/common": [
-        "./libs/common/src"
-      ],
-      "@hsm-chatbot-lib/common/*": [
-        "./libs/common/src/*"
-      ],
-      "@hsm-chatbot-lib/definitions": [
-        "./libs/definitions/src"
-      ],
-      "@hsm-chatbot-lib/definitions/*": [
-        "./libs/definitions/src/*"
-      ],
-    },
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2023",
     "sourceMap": true,
+    "outDir": "./dist",
+    "rootDir": ".",
     "incremental": true,
     "skipLibCheck": true,
-    "strictNullChecks": true,
-    "noImplicitAny": false,
-  },
-  "watchOptions": {
-    "watchFile": "dynamicPriorityPolling",
-    "watchDirectory": "dynamicPriorityPolling",
-    "excludeDirectories": [
-      "**/node_modules",
-      "dist"
-    ]
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "types": ["vitest/globals", "node"]
   }
 }

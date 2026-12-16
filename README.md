@@ -1,63 +1,83 @@
-# Santi
+# hsm-be-core-coms-chatbot
 
-chatbot de Hospital Santamaria
+Santi, el chatbot del Hospital Santamaría. Reemplaza al bot de Botpress con una aplicación propia, autohospedada y escrita en TypeScript.
 
-This bot has been created using [Bot Framework](https://dev.botframework.com), it provides a minimal skeleton of a bot.
+- **Arquitectura hexagonal** (puertos y adaptadores): el canal es intercambiable. Primer adaptador: Chatwoot (Agent Bot).
+- **Motor de conversación:** LangGraph.js. Un hilo por conversación, con estado persistido en PostgreSQL (checkpoints).
+- **Agrupación de mensajes:** el bot responde cuando hay 5 mensajes en espera o tras 30 s sin mensajes nuevos (configurable). BullMQ sobre Valkey.
+- **LLM:** cualquier endpoint compatible con OpenAI (OmniRoute en el hospital).
+- **Stack:** Node 24, NestJS 12 (ESM), pnpm, zod, Vitest, PostgreSQL 18 + pgvector, Valkey 8.
 
+## Flujo de un mensaje
 
-## Prerequisites
+```
+Chatwoot ──webhook──▶ ChatwootWebhookController ──▶ AggregateMessagesUseCase
+                                                     │  buffer (Valkey) + temporizador (BullMQ)
+                                                     ▼
+                       5 mensajes o 30 s de silencio ──▶ ProcessTurnUseCase (worker)
+                                                     │  lock por conversación
+                                                     ▼
+                                     LangGraphEngine (checkpoints en Postgres)
+                                                     ▼
+                                   ChatwootChannel: respuestas / handoff a humano
+```
 
-- [Node.js](https://nodejs.org) version 10.14.1 or higher
+## Estructura
 
-    ```bash
-    # determine node version
-    node --version
-    ```
+```
+src/
+  domain/            tipos y reglas puras
+  ports/             contratos (puertos) y tokens de inyección
+  application/       casos de uso: AggregateMessages, ProcessTurn
+  engine/langgraph/  grafo de Santi y LangGraphEngine
+  adapters/
+    in/   chatwoot/ (webhook), http/ (health, endpoints de desarrollo)
+    out/  chatwoot/, valkey/, bullmq/, llm/, log/
+  infrastructure.ts  raíz de composición (une puertos y adaptadores)
+test/
+  support/           fakes en memoria para los casos de uso
+  integration/       pruebas contra Postgres y Valkey reales
+```
 
-## To run the bot
+## Desarrollo (devbox hsm-lxc-62)
 
-- Install modules
+```bash
+cp .env.example .env                       # completar lo necesario; nunca commitear .env
+docker compose --profile dev up -d --build # dev + postgres + valkey
+docker compose exec dev pnpm install
+docker compose exec dev pnpm test          # unitarias
+docker compose exec dev pnpm test:integration
+docker compose exec dev pnpm start:dev     # http://127.0.0.1:3000
+```
 
-    ```bash
-    npm install
-    ```
+También funciona como devcontainer (`.devcontainer/devcontainer.json`) desde VS Code o con `devcontainer up --workspace-folder .`.
 
-- Start the bot
+Probar sin Chatwoot (las respuestas salen en el log):
 
-    ```bash
-    npm start
-    ```
+```bash
+curl -XPOST localhost:3000/dev/messages -H 'content-type: application/json' \
+  -d '{"conversationId":"dev:1","text":"hola"}'
+curl localhost:3000/dev/graph   # grafo en Mermaid (pegar en mermaid.live)
+```
 
-## Testing the bot using Bot Framework Emulator
+Imagen de ejecución (api y worker por separado):
 
-[Bot Framework Emulator](https://github.com/microsoft/botframework-emulator) is a desktop application that allows bot developers to test and debug their bots on localhost or running remotely through a tunnel.
+```bash
+docker compose --profile app up -d --build   # api en 127.0.0.1:3001, worker sin HTTP
+```
 
-- Install the Bot Framework Emulator version 4.9.0 or greater from [here](https://github.com/Microsoft/BotFramework-Emulator/releases)
+## Conectar Chatwoot
 
-### Connect to the bot using Bot Framework Emulator
+1. Crear un Agent Bot en Chatwoot con URL `https://<host>/webhooks/chatwoot/<CHATWOOT_WEBHOOK_SECRET>`.
+2. Asignarlo al inbox de WhatsApp.
+3. Poner `CHATWOOT_BASE_URL`, `CHATWOOT_API_TOKEN` (token del Agent Bot) y `CHATWOOT_WEBHOOK_SECRET` en `.env`.
 
-- Launch Bot Framework Emulator
-- File -> Open Bot
-- Enter a Bot URL of `http://localhost:3978/api/messages`
+El bot solo atiende conversaciones en estado `pending`. Al hacer handoff, pasa la conversación a `open` para los agentes humanos.
 
-## Deploy the bot to Azure
+## Pendiente
 
-This bot was generated using the Empty bot template.  Unmodified, it's not practical to deploy an empty bot to Azure, as it doesn't have any conversational behavior yet.
-After making modifications to the bot and testing it locally, you can deploy it to Azure to make it accessible from anywhere.
-To learn how, see[Deploy your bot to Azure](https://aka.ms/azuredeployment) for a complete set of deployment instructions.
-
-## Further reading
-
-- [Bot Framework Documentation](https://docs.botframework.com)
-- [Bot Basics](https://docs.microsoft.com/azure/bot-service/bot-builder-basics?view=azure-bot-service-4.0)
-- [Dialogs](https://docs.microsoft.com/en-us/azure/bot-service/bot-builder-concept-dialog?view=azure-bot-service-4.0)
-- [Gathering Input Using Prompts](https://docs.microsoft.com/en-us/azure/bot-service/bot-builder-prompts?view=azure-bot-service-4.0)
-- [Activity processing](https://docs.microsoft.com/en-us/azure/bot-service/bot-builder-concept-activity-processing?view=azure-bot-service-4.0)
-- [Azure Bot Service Introduction](https://docs.microsoft.com/azure/bot-service/bot-service-overview-introduction?view=azure-bot-service-4.0)
-- [Azure Bot Service Documentation](https://docs.microsoft.com/azure/bot-service/?view=azure-bot-service-4.0)
-- [Azure CLI](https://docs.microsoft.com/cli/azure/?view=azure-cli-latest)
-- [Azure Portal](https://portal.azure.com)
-- [Language Understanding using LUIS](https://docs.microsoft.com/en-us/azure/cognitive-services/luis/)
-- [Channels and Bot Connector Service](https://docs.microsoft.com/en-us/azure/bot-service/bot-concepts?view=azure-bot-service-4.0)
-- [Restify](https://www.npmjs.com/package/restify)
-- [dotenv](https://www.npmjs.com/package/dotenv)
+- Menús y textos desde Postgres (administración de contenido para marketing).
+- Flujo real de citas contra `hsm-be-core-common` (HospitalApiPort).
+- Base de conocimiento con pgvector para el LLM.
+- OpenTelemetry hacia Grafana/Loki.
+- Despliegue en producción.
