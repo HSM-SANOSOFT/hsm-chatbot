@@ -3,5 +3,5 @@ manager: { provider: opencode, model: omniroute/codex/gpt-6-sol-high, mode: buil
 timeout: 2h
 isolation: { mode: worktree, base: main }
 workspace: { archive: on_end, keep_failed: true }
-permissions: { on_request: escalate }
+permissions: { on_request: authorize }
 gates: { on_behalf: allow }
