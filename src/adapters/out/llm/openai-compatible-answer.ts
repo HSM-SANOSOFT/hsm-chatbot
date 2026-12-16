@@ -1,6 +1,5 @@
 import { ChatOpenAI } from '@langchain/openai';
 import { Logger } from '@nestjs/common';
-import type { SantiDeps } from '../../../engine/langgraph/santi.graph.js';
 
 export const FALLBACK_ANSWER =
   'Disculpa, no entendí tu mensaje. Escribe "menú" para ver las opciones o "agente" para hablar con una persona.';
@@ -19,7 +18,7 @@ export interface LlmConfig {
 }
 
 /** Free-text answers through any OpenAI-compatible endpoint (OmniRoute at HSM). Never throws. */
-export function createAnswer(config: LlmConfig): SantiDeps['answer'] {
+export function createAnswer(config: LlmConfig): (question: string) => Promise<string> {
   const logger = new Logger('LlmAnswer');
   if (!config.baseUrl || !config.apiKey) {
     logger.warn(

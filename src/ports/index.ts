@@ -22,7 +22,10 @@ export interface InboundMessagePort {
 /** Talks back to the person through whatever channel the conversation lives in. */
 export interface ChannelPort {
   send(conversationId: string, message: OutboundMessage): Promise<void>;
-  /** Hand the conversation to human agents. */
+}
+
+/** Channel-neutral business-team handoff, routed to the adapter configured for that team. */
+export interface TeamHandoffPort {
   handoff(conversationId: string, team: string): Promise<void>;
 }
 
@@ -62,6 +65,7 @@ export interface ConversationEnginePort {
 // ---- DI tokens -------------------------------------------------------------
 
 export const CHANNEL = Symbol('ChannelPort');
+export const TEAM_HANDOFF = Symbol('TeamHandoffPort');
 export const HOSPITAL_API = Symbol('HospitalApiPort');
 export const MESSAGE_BUFFER = Symbol('MessageBufferPort');
 export const SCHEDULER = Symbol('SchedulerPort');

@@ -34,6 +34,10 @@ const EnvSchema = z.object({
     .pipe(z.record(z.string().min(1), z.number().int().positive()))
     .default({}),
   GATEWAY_URL: z.string().url().optional(),
+  TEAM_HANDOFF_ROUTES: z.string().transform((value, context) => {
+    try { return JSON.parse(value) as unknown; }
+    catch { context.addIssue({ code: 'custom', message: 'must be a JSON object' }); return z.NEVER; }
+  }).pipe(z.record(z.string().min(1), z.string().min(1))).default({}),
   /** Shared secret in the Agent Bot webhook URL: POST /webhooks/chatwoot/<secret>. */
   CHATWOOT_WEBHOOK_SECRET: z.string().min(16).optional(),
 

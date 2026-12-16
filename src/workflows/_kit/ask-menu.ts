@@ -32,27 +32,32 @@ export function askMenu(
   const displayedIds = new Set(choices.map((item) => `item:${item.keyword}`));
   let choice: string | null = null;
   let nextPage = current;
-  if (selectedId === 'asesor' || selectedId === 'salir') {
-    choice = selectedId;
+  const selection = selectedId?.replace(/^\d+\.\s*/, '').trim();
+  const normalized = selection?.toLocaleLowerCase();
+  if (normalized === 'asesor' || normalized === 'salir') {
+    choice = normalized;
   } else if (selectedId === 'previous' && current > 0) {
     nextPage = current - 1;
   } else if (selectedId === 'next' && current < boundaries.length - 1) {
     nextPage = current + 1;
-  } else if (selectedId && displayedIds.has(selectedId)) {
-    choice = selectedId.slice('item:'.length);
+  } else if (selection && displayedIds.has(selection)) {
+    choice = selection.slice('item:'.length);
+  } else if (normalized) {
+    choice = choices.find((item) => item.title.trim().toLocaleLowerCase() === normalized)?.keyword ?? null;
   }
 
   const next = boundaries[nextPage]!;
-  const options: Menu['options'] = [{ id: 'asesor', title: 'Asesor' }];
-  if (nextPage > 0) options.push({ id: 'previous', title: 'Anterior' });
+  const options: Menu['options'] = [];
   for (const item of items.slice(next.start, next.start + next.count)) {
     options.push({ id: `item:${item.keyword}`, title: item.title });
   }
+  options.push({ id: 'asesor', title: 'Asesor' });
+  if (nextPage > 0) options.push({ id: 'previous', title: 'Anterior' });
   if (nextPage < boundaries.length - 1)
     options.push({ id: 'next', title: 'Siguiente' });
   options.push({ id: 'salir', title: 'Salir' });
   return {
-    menu: { kind: 'menu', text: '¿Cómo puedo ayudarte?', options },
+    menu: { kind: 'menu', text: 'Selecciona una opción para continuar:', options },
     page: nextPage,
     choice,
   };

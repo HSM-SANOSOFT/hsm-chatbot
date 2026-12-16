@@ -42,4 +42,10 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...required, CHATWOOT_TEAM_IDS: '{"general":0}' })).toThrow(/CHATWOOT_TEAM_IDS/);
     expect(() => loadEnv({ ...required, CHATWOOT_TEAM_IDS: '{broken' })).toThrow(/CHATWOOT_TEAM_IDS/);
   });
+
+  it('configures independent business-team routes', () => {
+    const routes = '{"general":"chatwoot","ventas":"sales"}';
+    expect(loadEnv({ ...required, TEAM_HANDOFF_ROUTES: routes }).TEAM_HANDOFF_ROUTES).toEqual({ general: 'chatwoot', ventas: 'sales' });
+    expect(() => loadEnv({ ...required, TEAM_HANDOFF_ROUTES: '{broken' })).toThrow(/TEAM_HANDOFF_ROUTES/);
+  });
 });

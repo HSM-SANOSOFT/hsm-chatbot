@@ -15,6 +15,7 @@ import { AggregateMessagesUseCase } from '../../src/application/aggregate-messag
 import { ProcessTurnUseCase } from '../../src/application/process-turn.use-case.js';
 import { LangGraphEngine } from '../../src/engine/langgraph/langgraph-engine.js';
 import { buildSantiGraph } from '../../src/engine/langgraph/santi.graph.js';
+import { WorkflowRegistry } from '../../src/workflows/router/registry.js';
 import { RecordingChannel, StubEngine, msg } from '../support/in-memory.js';
 
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -78,6 +79,7 @@ describe('BullMQ scheduler + aggregation (5 messages or silence)', () => {
     engine,
     channel,
     policy,
+    channel,
   );
   const aggregate = new AggregateMessagesUseCase(buffer, scheduler, policy);
   const worker = createTurnWorker(redis.duplicate(), (id) =>
@@ -119,26 +121,26 @@ describe('LangGraph engine on the Postgres checkpointer', () => {
 
   it('keeps the conversation across a restart (new engine instance, same database)', async () => {
     await pool.query('create schema if not exists langgraph');
-    const deps = { answer: async () => 'respuesta LLM' };
+    const deps = {
+      hospitalApi: { getMainMenu: async () => [{ title: 'Prueba', order: 1, keyword: 'PRUEBA' }] },
+      classify: async () => ({ label: 'SALUDO', confidence: 1 }),
+    };
+    const registry = new WorkflowRegistry();
+    registry.register('sample', async (state) => ({ activeWorkflowId: 'sample', outbox: [{ kind: 'text', text: `sample: ${state.input}` }] }));
     const saverA = new PostgresSaver(pool, undefined, { schema: 'langgraph' });
     await saverA.setup();
     const c = conv();
 
-    const before = new LangGraphEngine(buildSantiGraph(deps, saverA));
-    expect((await before.turn(c, 'hola')).replies[0]?.kind).toBe('menu');
+    const before = new LangGraphEngine(buildSantiGraph(deps, saverA, registry));
+    expect((await before.turn(c, 'hola')).replies.at(-1)?.kind).toBe('menu');
+    await before.graph.updateState({ configurable: { thread_id: c } }, { activeWorkflowId: 'sample' });
+    expect((await before.turn(c, 'primero')).replies).toEqual([{ kind: 'text', text: 'sample: primero' }]);
 
     // "Restart": a fresh graph and checkpointer, only the database is shared.
     const saverB = new PostgresSaver(pool, undefined, { schema: 'langgraph' });
-    const after = new LangGraphEngine(buildSantiGraph(deps, saverB));
-    const t2 = await after.turn(c, '1');
-    expect(t2.replies).toEqual([
-      {
-        kind: 'text',
-        text: 'Para agendar tu cita, dime la especialidad que necesitas.',
-      },
-    ]);
-
-    const t3 = await after.turn(c, 'agente');
-    expect(t3.handoff).toBe(true);
+    const after = new LangGraphEngine(buildSantiGraph(deps, saverB, registry));
+    const t2 = await after.turn(c, 'segundo');
+    expect(t2.replies).toEqual([{ kind: 'text', text: 'sample: segundo' }]);
+    expect(t2.handoff).toBeNull();
   });
 });

@@ -29,6 +29,7 @@ describe('ProcessTurnUseCase', () => {
       deps.engine,
       deps.channel,
       policy,
+      deps.channel,
     );
     return { ...deps, useCase };
   }
@@ -89,6 +90,18 @@ describe('ProcessTurnUseCase', () => {
     expect(s.channel.handoffs).toEqual([]);
   });
 
+  it('uses the configured team handoff port independently from the reply channel', async () => {
+    const s = setup(new StubEngine({ replies: [{ kind: 'text', text: 'transferencia' }], handoff: 'ventas' }));
+    const routed: string[] = [];
+    const useCase = new ProcessTurnUseCase(s.buffer, s.scheduler, s.lock, s.engine, s.channel, policy, {
+      handoff: async (_conversationId, team) => { routed.push(team); },
+    });
+    await s.buffer.push(msg('c1', 'cotización'));
+    await useCase.execute('c1');
+    expect(routed).toEqual(['ventas']);
+    expect(s.channel.handoffs).toEqual([]);
+  });
+
   it('releases the lock even when the engine fails', async () => {
     const engine = new StubEngine();
     engine.turn = async () => {
@@ -101,5 +114,16 @@ describe('ProcessTurnUseCase', () => {
     expect(s.lock.held.has('c1')).toBe(false);
     expect(await s.buffer.size('c1')).toBe(1); // message kept for the retry
     expect((await s.buffer.drain('c1')).map((m) => m.text)).toEqual(['hola']);
+    expect(s.channel.handoffs).toEqual([{ conversationId: 'c1', team: 'soporte' }]);
+    expect(s.channel.sent.at(-1)?.message).toEqual({ kind: 'text', text: 'Te derivaremos al equipo de soporte para ayudarte con tu solicitud técnica, acceso u otras consultas relacionadas. Para agilizar tu atención, por favor indícanos tu número de cédula y correo electrónico.' });
+  });
+
+  it('hands adapter failures to support without exposing the request in its fallback', async () => {
+    const s = setup();
+    s.channel.send = async () => { throw new Error('down'); };
+    await s.buffer.push(msg('c1', 'sensitive request'));
+    await expect(s.useCase.execute('c1')).rejects.toThrow('down');
+    expect(s.channel.handoffs).toEqual([{ conversationId: 'c1', team: 'soporte' }]);
+    expect((await s.buffer.drain('c1')).map((m) => m.text)).toEqual(['sensitive request']);
   });
 });

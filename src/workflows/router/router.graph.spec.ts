@@ -1,0 +1,45 @@
+import { MemorySaver } from '@langchain/langgraph';
+import { LangGraphEngine } from '../../engine/langgraph/langgraph-engine.js';
+import { buildSantiGraph } from '../../engine/langgraph/santi.graph.js';
+import { santiGreeter } from '../greeter/santi.definition.js';
+import { WorkflowRegistry } from './registry.js';
+
+const dependencies = { hospitalApi: { getMainMenu: async () => santiGreeter.menu.fallback }, classify: async () => ({ label: 'SALUDO', confidence: 1 }) };
+
+describe('workflow router', () => {
+  it('retains the active workflow across turns then returns to the greeter on exit', async () => {
+    const registry = new WorkflowRegistry();
+    registry.register('sample', async (state) => ({
+      activeWorkflowId: state.input === 'salir' ? 'greeter' : 'sample',
+      outbox: [{ kind: 'text', text: `sample: ${state.input}` }],
+    }));
+    const bot = new LangGraphEngine(buildSantiGraph(dependencies, new MemorySaver(), registry));
+    await bot.turn('one', 'hola');
+    // Simulate a previously routed conversation checkpoint, without changing the first greeter flow.
+    await bot.graph.updateState({ configurable: { thread_id: 'one' } }, { activeWorkflowId: 'sample' });
+    expect((await bot.turn('one', 'primero')).replies).toEqual([{ kind: 'text', text: 'sample: primero' }]);
+    expect((await bot.turn('one', 'segundo')).replies).toEqual([{ kind: 'text', text: 'sample: segundo' }]);
+    expect((await bot.turn('one', 'salir')).replies).toEqual([{ kind: 'text', text: 'sample: salir' }]);
+    expect((await bot.turn('one', 'hola')).replies.map((r) => r.kind)).toEqual(['text', 'menu']);
+    expect((await bot.turn('another', 'hola')).replies.map((r) => r.kind)).toEqual(['text', 'menu']);
+  });
+
+  it('falls back from unknown workflow ids without replaying old replies', async () => {
+    const bot = new LangGraphEngine(buildSantiGraph(dependencies, new MemorySaver()));
+    await bot.turn('one', 'hola');
+    await bot.graph.updateState({ configurable: { thread_id: 'one' } }, { activeWorkflowId: 'not-registered' });
+    const result = await bot.turn('one', 'hola');
+    expect(result.replies.map((r) => r.kind)).toEqual(['text', 'menu']);
+    expect(result.handoff).toBeNull();
+  });
+
+  it('routes a greeter choice to a registered workflow and resumes that workflow', async () => {
+    const registry = new WorkflowRegistry();
+    registry.register('sample', async (state) => ({ activeWorkflowId: 'sample', outbox: [{ kind: 'text', text: `sample: ${state.input}` }] }));
+    const definition = { ...santiGreeter, options: { ...santiGreeter.options, COTIZACIONES: { workflow: 'sample' } } };
+    const bot = new LangGraphEngine(buildSantiGraph(dependencies, new MemorySaver(), registry, definition));
+    await bot.turn('one', 'hola');
+    expect((await bot.turn('one', 'item:COTIZACIONES')).handoff).toBeNull();
+    expect((await bot.turn('one', 'continued')).replies).toEqual([{ kind: 'text', text: 'sample: continued' }]);
+  });
+});
