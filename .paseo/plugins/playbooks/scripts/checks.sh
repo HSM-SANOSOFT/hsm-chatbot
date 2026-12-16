@@ -12,6 +12,12 @@ finish() {
   status=$?
   trap - EXIT
   "${compose[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || { (( status != 0 )) || status=1; }
+  # Compose only removes declared service volumes; a one-shot dev run creates
+  # these two additional named volumes. They belong solely to this project.
+  mapfile -t scratch_volumes < <(docker volume ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}' | grep -E "^${project}_(node_modules|pnpm-store)$" || :)
+  if (( ${#scratch_volumes[@]} )); then
+    docker volume rm "${scratch_volumes[@]}" >/dev/null 2>&1 || { (( status != 0 )) || status=1; }
+  fi
   if (( status != 0 )); then
     tail -n 30 "$log" >&2 || :
     detail="$(tail -n 1 "$log" | cut -c 1-200)"

@@ -16,6 +16,12 @@ if CHECKS_TEST_FAIL_STAGE=unit "$scripts/checks.sh" unit >"$log" 2>&1; then
 fi
 tail -n 1 "$log" | jq -e '.summary | contains("unit") and contains("failed")' >/dev/null
 
+# A completed isolated run must leave neither containers nor named volumes.
+before="$(docker volume ls --filter 'label=com.docker.compose.project' --format '{{.Name}}' | grep '^hsm-check-' || :)"
+CHECKS_TEST_FAIL_STAGE=typecheck "$scripts/checks.sh" unit >"$log" 2>&1 || :
+after="$(docker volume ls --filter 'label=com.docker.compose.project' --format '{{.Name}}' | grep '^hsm-check-' || :)"
+[[ "$before" == "$after" ]]
+
 # A stale green run for another SHA cannot pass the CI check.
 mock="$(mktemp -d)"
 trap 'rm -f "$log"; rm -rf "$mock"' EXIT
