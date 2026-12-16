@@ -22,6 +22,14 @@ Rules:
 - No third-party telemetry SaaS (the Nest generator added `@nestjs/observe`; it was removed on purpose). Observability goes to the hospital's Grafana/Loki stack.
 - Every node or route change in the graph gets a test in `src/engine/langgraph/langgraph-engine.spec.ts`.
 
+## Workflow architecture
+
+Implement each conversational workflow as its own LangGraph subgraph in `src/workflows/<id>/`, with tests alongside it. A router chooses the active workflow for each conversation; keep reusable helpers in a shared kit. The greeter is a reusable workflow configured by a definition, not a one-off graph branch. Preserve the existing hexagonal contracts when adding workflows; every new or changed graph node or route needs a test.
+
+## Development process
+
+Use the repo's Paseo playbooks in `.paseo/plugins/playbooks/`: `feature` for planned changes (plan and human gate unless `plan_approved: yes`), `bugfix` for a failing regression test first, and `chore` for maintenance. `change` is the shared hidden build/check/review block. Supply goal, scope, done-when, PR title and a branch named `<type>/<area>-<description>` (lowercase, hyphen-separated); feature also takes a plan path. Each run uses its own worktree. Builder commits but never pushes or merges; scripts run the complete checks, push/open a PR and wait for green CI; merging requires Raul's explicit approval at the gate. Run `.paseo/plugins/playbooks/scripts/checks.sh all` for local verification without disturbing the main dev stack.
+
 Commands (run inside the devcontainer: `docker compose --profile dev exec dev <cmd>` or `devcontainer exec --workspace-folder . <cmd>`; no coding agent runs inside the container):
 
 - `pnpm typecheck`, `pnpm lint`, `pnpm test` (unit, no services needed)
