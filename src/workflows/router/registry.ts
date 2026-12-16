@@ -1,22 +1,13 @@
-import type { OutboundMessage } from '../../domain/message.js';
+import { CompiledStateGraph } from '@langchain/langgraph';
 
-export interface WorkflowState {
-  input: string;
-  activeWorkflowId: string;
-}
-export interface WorkflowUpdate {
-  activeWorkflowId?: string;
-  greeterPhase?: 'firstMessage' | 'menu';
-  outbox?: OutboundMessage[];
-  handoffRequested?: string | null;
-}
-export type Workflow = (state: WorkflowState) => Promise<WorkflowUpdate>;
+export type Workflow = CompiledStateGraph<any, any, any>;
 
 /** A workflow is independently registered; the router never imports its implementation. */
 export class WorkflowRegistry {
   private readonly workflows = new Map<string, Workflow>();
 
   register(id: string, workflow: Workflow): void {
+    if (!(workflow instanceof CompiledStateGraph)) throw new TypeError('Workflow must be a compiled LangGraph subgraph');
     if (this.workflows.has(id)) throw new Error(`Duplicate workflow: ${id}`);
     this.workflows.set(id, workflow);
   }

@@ -10,11 +10,12 @@ export const SantiState = Annotation.Root({
     reducer: (previous, next) => Array.isArray(next) ? previous.concat(next) : [], default: () => [],
   }),
   handoffRequested: Annotation<string | null>({ reducer: (_previous, next) => next, default: () => null }),
-  activeWorkflowId: Annotation<string>({ reducer: (_previous, next) => next, default: () => 'greeter' }),
+  activeWorkflowId: Annotation<string>({ reducer: (_previous, next) => next, default: () => '' }),
   greeterPhase: Annotation<'firstMessage' | 'menu'>({ reducer: (_previous, next) => next, default: () => 'firstMessage' }),
-  lastWorkflowId: Annotation<string>({ reducer: (_previous, next) => next, default: () => 'greeter' }),
+  lastWorkflowId: Annotation<string>({ reducer: (_previous, next) => next, default: () => '' }),
   menuItems: Annotation<MainMenuItem[]>({ reducer: (_previous, next) => next, default: () => [] }),
   menuPage: Annotation<number>({ reducer: (_previous, next) => next, default: () => 0 }),
   ended: Annotation<boolean>({ reducer: (_previous, next) => next, default: () => false }),
+  workflowData: Annotation<Record<string, string>>({ reducer: (_previous, next) => next, default: () => ({}) }),
 });
 export type SantiStateType = typeof SantiState.State;

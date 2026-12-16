@@ -20,7 +20,7 @@ export class LangGraphEngine implements ConversationEnginePort {
     const state = waiting
       ? await this.graph.invoke(new Command({ resume: input }), config)
       : await this.graph.invoke(
-           { input, outbox: OUTBOX_RESET, handoffRequested: null, ended: false, greeterPhase: 'firstMessage', activeWorkflowId: 'greeter' },
+            { input, outbox: OUTBOX_RESET, handoffRequested: null, ended: false, greeterPhase: 'firstMessage', activeWorkflowId: this.graph.greeterId, lastWorkflowId: this.graph.greeterId, workflowData: {} },
           config,
         );
 
