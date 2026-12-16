@@ -1,0 +1,30 @@
+title: Chore
+description: Build, check, review, wait for CI and ask before merging a maintenance change.
+inputs:
+  goal: { type: string, required: true }
+  scope: { type: string, required: true }
+  done_when: { type: string, required: true }
+  branch: { type: string, required: true, description: "chore/<area>-<description>" }
+  pr_title: { type: string, required: true }
+  area: { type: enum, values: [unit, integration, all], default: all }
+steps:
+  - id: change
+    playbook: { name: change }
+  - id: open_pr
+    needs: [change]
+    script: { run: open-pr.sh }
+    inputs: [branch, pr_title, pr_body]
+    outputs: { sha: { type: string }, pr_url: { type: string } }
+  - id: wait_ci
+    needs: [open_pr]
+    script: { run: wait-ci.sh, poll: 30s }
+    inputs: [sha, branch]
+    on: { failure: { goto: change, max_loops: 3 } }
+  - id: approve
+    needs: [wait_ci]
+    gate: { question: "Raul, approve merging {{ steps.open_pr.outputs.pr_url }} after green CI?" }
+    on: { rejected: { goto: change, max_loops: 3 } }
+  - id: merge
+    needs: [approve]
+    script: { run: merge-pr.sh }
+    inputs: [pr_url, sha]

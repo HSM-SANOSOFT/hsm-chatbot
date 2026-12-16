@@ -1,0 +1,44 @@
+title: Change
+description: Build, run complete local checks and review; return defects to build.
+hidden: true
+inputs:
+  goal: { type: string, required: true }
+  scope: { type: string, required: true }
+  done_when: { type: string, required: true }
+  plan_path: { type: string, default: none }
+  area: { type: enum, values: [unit, integration, all], default: all }
+outputs:
+  pr_body: { type: string }
+steps:
+  - id: build
+    role:
+      name: builder
+      prompt: |
+        Work only in {{ worktree }}. Goal: {{ inputs.goal }}
+        Scope: {{ inputs.scope }}
+        Done when: {{ inputs.done_when }}
+        Approved plan (if any): {{ inputs.plan_path }}
+        Loop: {{ loop }}. Address feedback exactly.
+      completion: { auto: [success] }
+    inputs: [goal, scope, done_when, plan_path]
+    outputs: { pr_body: { type: string } }
+    outcomes: [success, blocked]
+    on: { blocked: { ask: "Builder needs a decision. See the step report for its question and choices.", max_loops: 5 } }
+  - id: checks
+    needs: [build]
+    script: { run: checks.sh }
+    inputs: [area]
+    timeout: 2h
+    on: { failure: { goto: build, max_loops: 3 } }
+  - id: review
+    needs: [checks]
+    role:
+      name: reviewer
+      prompt: |
+        Review goal: {{ inputs.goal }}
+        Scope: {{ inputs.scope }}
+        Done when: {{ inputs.done_when }}
+      completion: { auto: [ok] }
+    inputs: [goal, scope, done_when]
+    outcomes: [ok, changes_requested]
+    on: { changes_requested: { goto: build, max_loops: 3 } }

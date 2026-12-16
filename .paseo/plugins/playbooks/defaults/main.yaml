@@ -1,0 +1,7 @@
+agent: { provider: opencode, model: omniroute/codex/gpt-6-sol-high, mode: build }
+manager: { provider: opencode, model: omniroute/codex/gpt-6-sol-high, mode: build }
+timeout: 2h
+isolation: { mode: worktree, base: main }
+workspace: { archive: on_end, keep_failed: true }
+permissions: { on_request: escalate }
+gates: { on_behalf: allow }
