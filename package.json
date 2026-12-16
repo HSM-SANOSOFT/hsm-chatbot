@@ -1,5 +1,5 @@
 {
-  "name": "hsm-be-core-coms-chatbot",
+  "name": "hsm-chatbot",
   "version": "0.0.1",
   "description": "Chatbot Santi del Hospital Santamaría: NestJS hexagonal + LangGraph.js, Chatwoot como primer canal",
   "author": "Hospital Santamaría - Departamento de Sistemas",

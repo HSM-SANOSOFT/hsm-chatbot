@@ -1,4 +1,4 @@
-# hsm-be-core-coms-chatbot
+# hsm-chatbot
 
 Santi, el chatbot del Hospital Santamaría. Reemplaza al bot de Botpress con una aplicación propia, autohospedada y escrita en TypeScript.
 

@@ -72,7 +72,7 @@ services:
     build:
       context: .
       target: runtime
-    image: hsm-be-core-coms-chatbot:dev
+    image: hsm-chatbot:dev
     env_file:
       - path: .env
         required: false
@@ -87,7 +87,7 @@ services:
 
   worker:
     profiles: [app]
-    image: hsm-be-core-coms-chatbot:dev
+    image: hsm-chatbot:dev
     env_file:
       - path: .env
         required: false

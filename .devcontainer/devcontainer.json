@@ -1,5 +1,5 @@
 {
-  "name": "hsm-be-core-coms-chatbot",
+  "name": "hsm-chatbot",
   "dockerComposeFile": ["../compose.yaml"],
   "service": "dev",
   "runServices": ["dev", "postgres", "valkey"],
