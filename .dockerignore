@@ -4,7 +4,7 @@ coverage
 .git
 .env
 .env.*
-!.env.example
+!.env.template
 *.log
 .devcontainer
 .agents

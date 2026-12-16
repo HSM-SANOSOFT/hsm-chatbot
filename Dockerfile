@@ -15,7 +15,7 @@ FROM base AS dev
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates curl procps postgresql-client \
  && rm -rf /var/lib/apt/lists/*
-# Runs as root on purpose: the workspace on the devbox is root-owned (/root/hsm-chatbot/...),
+# Runs as root on purpose: the dev checkout is root-owned,
 # so a non-root user could not write dist/ or node_modules/. The runtime image is non-root.
 CMD ["sleep", "infinity"]
 
