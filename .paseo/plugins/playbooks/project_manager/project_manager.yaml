@@ -1,0 +1,6 @@
+project_playbooks_manager:
+  provider: opencode
+  model: omniroute/codex/gpt-6-sol-high
+  mode: build
+  watch: [run.failed, run.manager_lost]
+  subagents: { provider: opencode, model: omniroute/codex/gpt-6-sol-high }
