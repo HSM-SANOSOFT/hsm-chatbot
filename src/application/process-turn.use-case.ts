@@ -7,13 +7,17 @@ import {
   CONVERSATION_LOCK,
   MESSAGE_BUFFER,
   SCHEDULER,
+  TEAM_HANDOFF,
   type AggregationPolicy,
   type ChannelPort,
   type ConversationEnginePort,
   type ConversationLockPort,
   type MessageBufferPort,
   type SchedulerPort,
+  type TeamHandoffPort,
 } from '../ports/index.js';
+
+const SUPPORT_FAILURE_TEXT = 'Te derivaremos al equipo de soporte para ayudarte con tu solicitud técnica, acceso u otras consultas relacionadas. Para agilizar tu atención, por favor indícanos tu número de cédula y correo electrónico.';
 
 /** Upper bound for one turn (LLM call included). The lock expires after this. */
 export const TURN_LOCK_TTL_MS = 120_000;
@@ -35,6 +39,7 @@ export class ProcessTurnUseCase {
     private readonly engine: ConversationEnginePort,
     @Inject(CHANNEL) private readonly channel: ChannelPort,
     @Inject(AGGREGATION_POLICY) private readonly policy: AggregationPolicy,
+    @Inject(TEAM_HANDOFF) private readonly teamHandoff: TeamHandoffPort,
   ) {}
 
   async execute(conversationId: string): Promise<TurnOutcome> {
@@ -47,18 +52,23 @@ export class ProcessTurnUseCase {
       const input = joinInputs(messages);
       if (input.length === 0) return 'empty';
 
-      let result;
-      try {
-        result = await this.engine.turn(conversationId, input);
-      } catch (error) {
-        // Never lose a patient's message: put it back so the retried job sees it again.
-        await this.buffer.restore(conversationId, messages);
-        throw error;
-      }
-      for (const reply of result.replies) {
-        await this.channel.send(conversationId, reply);
-      }
-      if (result.handoff) await this.channel.handoff(conversationId);
+       let result;
+       try {
+         result = await this.engine.turn(conversationId, input);
+         for (const reply of result.replies) {
+           await this.channel.send(conversationId, reply);
+         }
+         if (result.handoff !== null)
+           await this.teamHandoff.handoff(conversationId, result.handoff);
+       } catch (error) {
+         // Keep the original input for retry/audit; do not log its contents.
+         await this.buffer.restore(conversationId, messages);
+         try { await this.channel.send(conversationId, { kind: 'text', text: SUPPORT_FAILURE_TEXT }); }
+         catch { /* Sending may be the failed adapter; still attempt the handoff. */ }
+         try { await this.teamHandoff.handoff(conversationId, 'soporte'); }
+         catch { /* Preserve the original failure and buffered messages. */ }
+         throw error;
+       }
 
       this.logger.log(
         `turn conversation=${conversationId} in=${messages.length} out=${result.replies.length} handoff=${result.handoff}`,

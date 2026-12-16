@@ -5,6 +5,7 @@ import { parseConversationId } from '../../in/chatwoot/chatwoot.mapper.js';
 export interface ChatwootConfig {
   baseUrl: string;
   apiToken: string;
+  teamIds: Record<string, number>;
 }
 
 /**
@@ -41,9 +42,15 @@ export class ChatwootChannel implements ChannelPort {
     );
   }
 
-  async handoff(conversationId: string): Promise<void> {
+  async handoff(conversationId: string, team: string): Promise<void> {
+    const teamId = this.config.teamIds[team];
+    if (!teamId) throw new Error(`Chatwoot team not configured: ${team}`);
     const { accountId, conversationNumber } =
       parseConversationId(conversationId);
+    await this.post(
+      `/api/v1/accounts/${accountId}/conversations/${conversationNumber}/assignments`,
+      { team_id: teamId },
+    );
     // "open" takes the conversation out of the bot's "pending" state so human agents see it.
     await this.post(
       `/api/v1/accounts/${accountId}/conversations/${conversationNumber}/toggle_status`,

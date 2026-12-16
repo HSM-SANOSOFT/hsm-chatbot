@@ -1,5 +1,6 @@
 import type {
   InboundMessage,
+  MainMenuItem,
   OutboundMessage,
   TurnResult,
 } from '../../src/domain/message.js';
@@ -7,6 +8,7 @@ import type {
   ChannelPort,
   ConversationEnginePort,
   ConversationLockPort,
+  HospitalApiPort,
   MessageBufferPort,
   SchedulerPort,
 } from '../../src/ports/index.js';
@@ -65,12 +67,19 @@ export class InMemoryLock implements ConversationLockPort {
 export class RecordingChannel implements ChannelPort {
   readonly sent: Array<{ conversationId: string; message: OutboundMessage }> =
     [];
-  readonly handoffs: string[] = [];
+  readonly handoffs: Array<{ conversationId: string; team: string }> = [];
   async send(conversationId: string, message: OutboundMessage): Promise<void> {
     this.sent.push({ conversationId, message });
   }
-  async handoff(conversationId: string): Promise<void> {
-    this.handoffs.push(conversationId);
+  async handoff(conversationId: string, team: string): Promise<void> {
+    this.handoffs.push({ conversationId, team });
+  }
+}
+
+export class InMemoryHospitalApi implements HospitalApiPort {
+  constructor(readonly items: MainMenuItem[] = []) {}
+  async getMainMenu(): Promise<MainMenuItem[]> {
+    return this.items;
   }
 }
 
@@ -79,7 +88,7 @@ export class StubEngine implements ConversationEnginePort {
   constructor(
     private readonly result: TurnResult = {
       replies: [{ kind: 'text', text: 'ok' }],
-      handoff: false,
+      handoff: null,
     },
   ) {}
   async turn(_conversationId: string, input: string): Promise<TurnResult> {

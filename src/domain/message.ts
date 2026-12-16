@@ -13,6 +13,13 @@ export interface MenuOption {
   title: string;
 }
 
+/** Hospital gateway menu item, independent of channel presentation. */
+export interface MainMenuItem {
+  title: string;
+  order: number;
+  keyword: string;
+}
+
 /** What the bot wants to say. Channel adapters decide how to render each kind. */
 export type OutboundMessage =
   | { kind: 'text'; text: string }
@@ -21,8 +28,8 @@ export type OutboundMessage =
 /** Result of one conversation turn. */
 export interface TurnResult {
   replies: OutboundMessage[];
-  /** True when the bot hands the conversation to a human agent. */
-  handoff: boolean;
+  /** Symbolic team name; null means no human handoff. */
+  handoff: string | null;
 }
 
 /** Joins aggregated messages into the single input a turn works on. */

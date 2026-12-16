@@ -20,7 +20,7 @@ Rules:
 - No patient data (names, phone numbers, message text) in logs beyond the conversation id, and none in memory notes.
 - Secrets only in `.env` (git-ignored) or the environment. Never commit them; `.env.template` lists the variables (names only, no values). Never put real hosts, IPs or paths of the hospital network in the repo.
 - No third-party telemetry SaaS (the Nest generator added `@nestjs/observe`; it was removed on purpose). Observability goes to the hospital's Grafana/Loki stack.
-- Every node or route change in the graph gets a test in `src/engine/langgraph/langgraph-engine.spec.ts`.
+- Every changed graph node or route gets a focused test alongside its workflow/router (or in `src/engine/langgraph/langgraph-engine.spec.ts` for the engine contract).
 
 ## Workflow architecture
 

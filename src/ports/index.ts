@@ -1,5 +1,6 @@
 import type {
   InboundMessage,
+  MainMenuItem,
   OutboundMessage,
   TurnResult,
 } from '../domain/message.js';
@@ -21,8 +22,16 @@ export interface InboundMessagePort {
 /** Talks back to the person through whatever channel the conversation lives in. */
 export interface ChannelPort {
   send(conversationId: string, message: OutboundMessage): Promise<void>;
-  /** Hand the conversation to human agents. */
-  handoff(conversationId: string): Promise<void>;
+}
+
+/** Channel-neutral business-team handoff, routed to the adapter configured for that team. */
+export interface TeamHandoffPort {
+  handoff(conversationId: string, team: string): Promise<void>;
+}
+
+/** Fetches the main hospital menu; the caller provides a fallback on failure. */
+export interface HospitalApiPort {
+  getMainMenu(): Promise<MainMenuItem[]>;
 }
 
 /** Per-conversation buffer of messages waiting for the next turn. */
@@ -56,6 +65,8 @@ export interface ConversationEnginePort {
 // ---- DI tokens -------------------------------------------------------------
 
 export const CHANNEL = Symbol('ChannelPort');
+export const TEAM_HANDOFF = Symbol('TeamHandoffPort');
+export const HOSPITAL_API = Symbol('HospitalApiPort');
 export const MESSAGE_BUFFER = Symbol('MessageBufferPort');
 export const SCHEDULER = Symbol('SchedulerPort');
 export const CONVERSATION_LOCK = Symbol('ConversationLockPort');

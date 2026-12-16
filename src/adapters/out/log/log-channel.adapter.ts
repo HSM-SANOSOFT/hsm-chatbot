@@ -7,14 +7,10 @@ export class LogChannel implements ChannelPort {
   private readonly logger = new Logger('LogChannel');
 
   async send(conversationId: string, message: OutboundMessage): Promise<void> {
-    const options =
-      message.kind === 'menu'
-        ? ` [${message.options.map((o) => o.title).join(' | ')}]`
-        : '';
-    this.logger.log(`-> ${conversationId}: ${message.text}${options}`);
+    this.logger.log(`-> ${conversationId}: reply kind=${message.kind}`);
   }
 
-  async handoff(conversationId: string): Promise<void> {
+  async handoff(conversationId: string, _team: string): Promise<void> {
     this.logger.log(`-> ${conversationId}: HANDOFF to human agents`);
   }
 }

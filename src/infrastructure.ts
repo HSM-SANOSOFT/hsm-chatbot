@@ -7,7 +7,9 @@ import {
   createTurnQueue,
 } from './adapters/out/bullmq/bullmq-scheduler.adapter.js';
 import { ChatwootChannel } from './adapters/out/chatwoot/chatwoot-channel.adapter.js';
-import { createAnswer } from './adapters/out/llm/openai-compatible-answer.js';
+import { GatewayHospitalApi } from './adapters/out/hospital/gateway-hospital-api.adapter.js';
+import { TeamHandoffRouter } from './adapters/out/handoff/team-handoff.router.js';
+import { createClassifier } from './adapters/out/llm/openai-compatible-classifier.js';
 import { LogChannel } from './adapters/out/log/log-channel.adapter.js';
 import {
   ValkeyConversationLock,
@@ -33,6 +35,8 @@ import {
   CONVERSATION_LOCK,
   MESSAGE_BUFFER,
   SCHEDULER,
+  HOSPITAL_API,
+  TEAM_HANDOFF,
   type AggregationPolicy,
 } from './ports/index.js';
 
@@ -84,12 +88,13 @@ export function infrastructureProviders(env: Env): Provider[] {
     },
     {
       provide: LANGGRAPH_ENGINE,
-      inject: [CHECKPOINTER],
-      useFactory: (checkpointer: PostgresSaver) =>
+      inject: [CHECKPOINTER, HOSPITAL_API],
+      useFactory: (checkpointer: PostgresSaver, hospitalApi: { getMainMenu(): Promise<import('./domain/message.js').MainMenuItem[]> }) =>
         new LangGraphEngine(
           buildSantiGraph(
             {
-              answer: createAnswer({
+              hospitalApi,
+              classify: createClassifier({
                 baseUrl: env.LLM_BASE_URL,
                 apiKey: env.LLM_API_KEY,
                 model: env.LLM_MODEL,
@@ -100,6 +105,9 @@ export function infrastructureProviders(env: Env): Provider[] {
         ),
     },
     { provide: CONVERSATION_ENGINE, useExisting: LANGGRAPH_ENGINE },
+    { provide: HOSPITAL_API, useFactory: () => env.GATEWAY_URL
+      ? new GatewayHospitalApi(env.GATEWAY_URL)
+      : { getMainMenu: async () => { throw new Error('Gateway not configured'); } } },
 
     {
       provide: MESSAGE_BUFFER,
@@ -128,9 +136,19 @@ export function infrastructureProviders(env: Env): Provider[] {
         env.CHATWOOT_BASE_URL && env.CHATWOOT_API_TOKEN
           ? new ChatwootChannel({
               baseUrl: env.CHATWOOT_BASE_URL,
-              apiToken: env.CHATWOOT_API_TOKEN,
+               apiToken: env.CHATWOOT_API_TOKEN,
+              teamIds: env.CHATWOOT_TEAM_IDS,
             })
           : new LogChannel(),
+    },
+    {
+      provide: TEAM_HANDOFF,
+      inject: [CHANNEL],
+      useFactory: (channel: ChatwootChannel | LogChannel) => new TeamHandoffRouter(
+        Object.keys(env.TEAM_HANDOFF_ROUTES).length ? env.TEAM_HANDOFF_ROUTES
+          : Object.fromEntries(['general', 'ventas', 'atencion_cliente', 'soporte', 'imagenes', 'laboratorio'].map((team) => [team, 'chatwoot'])),
+        { chatwoot: channel },
+      ),
     },
 
     AggregateMessagesUseCase,

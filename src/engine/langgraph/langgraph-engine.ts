@@ -10,7 +10,7 @@ import { OUTBOX_RESET, type SantiGraph } from './santi.graph.js';
  * a new or finished thread (e.g. after a handoff) starts from START.
  */
 export class LangGraphEngine implements ConversationEnginePort {
-  constructor(private readonly graph: SantiGraph) {}
+  constructor(readonly graph: SantiGraph) {}
 
   async turn(conversationId: string, input: string): Promise<TurnResult> {
     const config = { configurable: { thread_id: conversationId } };
@@ -20,11 +20,14 @@ export class LangGraphEngine implements ConversationEnginePort {
     const state = waiting
       ? await this.graph.invoke(new Command({ resume: input }), config)
       : await this.graph.invoke(
-          { input, outbox: OUTBOX_RESET, handoffRequested: false },
+            { input, outbox: OUTBOX_RESET, handoffRequested: null, ended: false, greeterPhase: 'firstMessage', activeWorkflowId: this.graph.greeterId, lastWorkflowId: this.graph.greeterId, workflowData: {} },
           config,
         );
 
-    return { replies: state.outbox, handoff: state.handoffRequested };
+    return {
+      replies: state.outbox,
+      handoff: state.handoffRequested,
+    };
   }
 
   /** Mermaid source of the compiled graph, for docs and the future admin UI. */
