@@ -1,46 +1,46 @@
 title: Change
-description: Build, run complete local checks and review; return defects to build.
+description: Core loop. Implement, review, and go back to implement on findings. No full suite here; GitHub CI runs it on the PR.
 hidden: true
 inputs:
   goal: { type: string, required: true }
   scope: { type: string, required: true }
   done_when: { type: string, required: true }
+  area: { type: string, default: all }
+  brief_path: { type: string, default: none }
   plan_path: { type: string, default: none }
-  area: { type: enum, values: [unit, integration, all], default: all }
-  branch: { type: string, default: none }
 outputs:
   pr_body: { type: string }
 steps:
-  - id: build
+  - id: implement
     role:
-      name: builder
+      name: implementer
       prompt: |
-        Work only in {{ worktree }}. Goal: {{ inputs.goal }}
+        Worktree: {{ worktree }}
+        Goal: {{ inputs.goal }}
         Scope: {{ inputs.scope }}
         Done when: {{ inputs.done_when }}
-        Approved plan (if any): {{ inputs.plan_path }}
-        Requested branch: {{ inputs.branch }}. If not 'none', ensure this run worktree's current branch has this name before the PR step.
-        Loop: {{ loop }}. Address feedback exactly.
+        Area: {{ inputs.area }}
+        Evidence brief: {{ inputs.brief_path }}; approved plan: {{ inputs.plan_path }}
+        Round: {{ loop }}. After round 0, fix exactly what the feedback says.
       completion: { auto: [success] }
-    inputs: [goal, scope, done_when, plan_path, branch]
+    inputs: [goal, scope, done_when, area, brief_path, plan_path]
     outputs: { pr_body: { type: string } }
     outcomes: [success, blocked]
-    on: { blocked: { ask: "Builder needs a decision. See the step report for its question and choices.", max_loops: 5 } }
-  - id: checks
-    needs: [build]
-    script: { run: checks.sh }
-    inputs: [area]
-    timeout: 2h
-    on: { failure: { goto: build, max_loops: 3 } }
+    on:
+      blocked: { ask: "The implementer needs your decision.", max_loops: 5 }
   - id: review
-    needs: [checks]
+    needs: [implement]
     role:
       name: reviewer
       prompt: |
-        Review goal: {{ inputs.goal }}
+        Review {{ worktree }} against this job.
+        Goal: {{ inputs.goal }}
         Scope: {{ inputs.scope }}
         Done when: {{ inputs.done_when }}
+        Area: {{ inputs.area }}
+        Evidence brief: {{ inputs.brief_path }}
       completion: { auto: [ok] }
-    inputs: [goal, scope, done_when]
+    inputs: [goal, scope, done_when, area, brief_path]
     outcomes: [ok, changes_requested]
-    on: { changes_requested: { goto: build, max_loops: 3 } }
+    on:
+      changes_requested: { goto: implement, max_loops: 3 }

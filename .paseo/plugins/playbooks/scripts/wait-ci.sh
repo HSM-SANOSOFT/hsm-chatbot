@@ -14,7 +14,7 @@ if [[ "$status" != completed ]]; then
   exit 75
 fi
 if [[ "$(jq -r .conclusion <<<"$match")" != success ]]; then
-  echo "CI failed for $sha" >&2
+  jq -cn --arg s "$(bash "$(dirname "$0")/ci-failure.sh" main "$(jq -r .databaseId <<<"$match")=ci")" '{summary: $s}'
   exit 1
 fi
 jq -cn --arg sha "$sha" '{summary: ("CI green for " + $sha)}'
