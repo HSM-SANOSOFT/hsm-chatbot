@@ -39,10 +39,10 @@ test/
   integration/       pruebas contra Postgres y Valkey reales
 ```
 
-## Desarrollo (devbox hsm-lxc-62)
+## Desarrollo
 
 ```bash
-cp .env.example .env                       # completar lo necesario; nunca commitear .env
+cp .env.template .env                      # completar lo necesario; nunca commitear .env
 docker compose --profile dev up -d --build # dev + postgres + valkey
 docker compose exec dev pnpm install
 docker compose exec dev pnpm test          # unitarias

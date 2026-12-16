@@ -4,7 +4,7 @@
 #   docker compose --profile dev up -d            # + devcontainer workspace (also used by VS Code)
 #   docker compose --profile app up -d --build    # + api and worker built from the runtime image
 #
-# Copy .env.example to .env first. Never commit .env.
+# Copy .env.template to .env first. Never commit .env.
 
 name: hsm-chatbot
 
