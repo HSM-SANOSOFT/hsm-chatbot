@@ -69,13 +69,24 @@ describe('ProcessTurnUseCase', () => {
     const s = setup(
       new StubEngine({
         replies: [{ kind: 'text', text: 'Te comunico' }],
-        handoff: true,
+        handoff: 'general',
       }),
     );
     await s.buffer.push(msg('c1', 'agente'));
 
     await s.useCase.execute('c1');
-    expect(s.channel.handoffs).toEqual(['c1']);
+    expect(s.channel.sent).toEqual([
+      { conversationId: 'c1', message: { kind: 'text', text: 'Te comunico' } },
+    ]);
+    expect(s.channel.handoffs).toEqual([{ conversationId: 'c1', team: 'general' }]);
+  });
+
+  it('does not hand off when the engine returns null', async () => {
+    const s = setup(new StubEngine({ replies: [], handoff: null }));
+    await s.buffer.push(msg('c1', 'hola'));
+
+    await s.useCase.execute('c1');
+    expect(s.channel.handoffs).toEqual([]);
   });
 
   it('releases the lock even when the engine fails', async () => {
@@ -89,5 +100,6 @@ describe('ProcessTurnUseCase', () => {
     await expect(s.useCase.execute('c1')).rejects.toThrow('LLM down');
     expect(s.lock.held.has('c1')).toBe(false);
     expect(await s.buffer.size('c1')).toBe(1); // message kept for the retry
+    expect((await s.buffer.drain('c1')).map((m) => m.text)).toEqual(['hola']);
   });
 });

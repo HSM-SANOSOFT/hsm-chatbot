@@ -53,11 +53,11 @@ describe('LangGraphEngine', () => {
     expect(questions).toEqual(['¿horario de visitas?']);
 
     const t4 = await engine.turn('chatwoot:1', 'agente');
-    expect(t4.handoff).toBe(true);
+    expect(t4.handoff).toBe('general');
 
     // After a handoff the thread has ended; a new message starts over with only fresh replies.
     const t5 = await engine.turn('chatwoot:1', 'hola');
-    expect(t5.handoff).toBe(false);
+    expect(t5.handoff).toBeNull();
     expect(t5.replies.map((r) => r.kind)).toEqual(['menu']);
   });
 

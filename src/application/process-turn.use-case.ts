@@ -58,7 +58,8 @@ export class ProcessTurnUseCase {
       for (const reply of result.replies) {
         await this.channel.send(conversationId, reply);
       }
-      if (result.handoff) await this.channel.handoff(conversationId);
+      if (result.handoff !== null)
+        await this.channel.handoff(conversationId, result.handoff);
 
       this.logger.log(
         `turn conversation=${conversationId} in=${messages.length} out=${result.replies.length} handoff=${result.handoff}`,

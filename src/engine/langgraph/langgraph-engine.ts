@@ -24,7 +24,10 @@ export class LangGraphEngine implements ConversationEnginePort {
           config,
         );
 
-    return { replies: state.outbox, handoff: state.handoffRequested };
+    return {
+      replies: state.outbox,
+      handoff: state.handoffRequested ? 'general' : null,
+    };
   }
 
   /** Mermaid source of the compiled graph, for docs and the future admin UI. */
